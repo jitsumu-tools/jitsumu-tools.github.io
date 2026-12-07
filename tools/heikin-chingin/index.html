@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平均賃金の計算（休業手当・解雇予告手当・減給の上限）｜jitsumu-tools</title>
+<meta name="description" content="日付と賃金を入れると、算定期間・平均賃金（銭単位）・最低保障額・休業手当・解雇予告手当・減給の上限を計算します。労働局の計算例4件と1銭単位まで一致することを確かめています。登録不要、入力はブラウザの外に送りません。">
+<link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="../../">jitsumu-tools</a><span>実務の計算を、根拠つきで</span>
+</div></header>
+
+<main><div class="wrap">
+<h1>平均賃金の計算</h1>
+<p class="lead">休業手当・解雇予告手当・減給の上限のもとになる「平均賃金」を、日付と賃金から計算します。入力した内容は、このブラウザの外には送られません。</p>
+
+<div class="note">
+この道具は計算の補助です。解雇が有効かどうか、休業が会社の都合にあたるかどうかは判断しません。実際の支払いの前に、労働基準監督署か社会保険労務士にご確認ください。労災保険の給付基礎日額は、端数の扱いが異なるため対象外です。
+</div>
+
+<section class="card" aria-labelledby="h-ex">
+  <h3 id="h-ex" style="margin-top:0">公的な計算例で確かめる</h3>
+  <p class="hint">神奈川労働局が公開している4つの計算例を、そのまま入力します。結果が労働局の数字と一致することを確かめられます。</p>
+  <div class="examples">
+    <button type="button" data-example="1">例1：月給・休業1日</button>
+    <button type="button" data-example="2">例2：日給＋通勤手当・休業2日</button>
+    <button type="button" data-example="3">例3：解雇予告（予告11日）</button>
+    <button type="button" data-example="4">例4：入社3か月未満・減給</button>
+  </div>
+  <p id="example-note" class="hint" aria-live="polite"></p>
+</section>
+
+<form id="form" class="card" novalidate>
+  <h2 style="margin-top:0">1. いつ、何のために計算しますか</h2>
+
+  <label for="purpose">計算するもの</label>
+  <select id="purpose">
+    <option value="leave">休業手当</option>
+    <option value="dismissal">解雇予告手当</option>
+    <option value="sanction">減給の制裁の上限（1回分）</option>
+    <option value="average">平均賃金だけ</option>
+  </select>
+
+  <label for="eventDate">算定事由の発生日 <small id="event-hint">休業した最初の日</small></label>
+  <input type="date" id="eventDate" aria-describedby="event-hint">
+
+  <label for="closing">賃金締切日</label>
+  <select id="closing">
+    <option value="end">月末</option>
+    <option value="none">締切日なし</option>
+  </select>
+
+  <label for="hireDate">入社日 <small>入社から3か月たっていない場合だけ入力</small></label>
+  <input type="date" id="hireDate">
+
+  <div id="purpose-leave">
+    <label for="leaveDays">休業した日数</label>
+    <input type="text" inputmode="numeric" class="num" id="leaveDays" value="1">
+    <label for="rate">支給率（%） <small>法律上の最低は60%</small></label>
+    <input type="text" inputmode="numeric" class="num" id="rate" value="60">
+  </div>
+  <div id="purpose-dismissal" hidden>
+    <label for="noticeDays">解雇を予告した日数 <small>通告の翌日から解雇日まで。即日なら0</small></label>
+    <input type="text" inputmode="numeric" class="num" id="noticeDays" value="0">
+  </div>
+
+  <h2>2. 算定期間ごとの賃金</h2>
+  <p class="hint">税金や社会保険料を引く前の総額を入力します。通勤手当も含めます。賞与（3か月を超える期間ごとに払うもの）と、結婚祝金などの臨時の賃金は含めません。</p>
+  <div class="table-scroll">
+  <table>
+    <thead><tr>
+      <th>期間</th><th class="r">日数</th>
+      <th>月・週で決まる賃金（円）<br><span class="hint">月給、通勤手当など</span></th>
+      <th>日・時間・出来高で決まる賃金（円）<br><span class="hint">日給、時給、歩合など</span></th>
+      <th>労働した日数<br><span class="hint">日給などがある場合</span></th>
+    </tr></thead>
+    <tbody id="periods"><tr><td colspan="5" class="hint">発生日を入力すると、期間が表示されます。</td></tr></tbody>
+  </table>
+  </div>
+  <p class="hint">業務上のけがや病気による休業、産前産後の休業、会社の都合による休業、育児・介護休業、試用期間が含まれる場合は、その日数と賃金を除いて計算する決まりです。この道具は自動では除きません。</p>
+</form>
+
+<section id="result" class="card result" aria-live="polite" hidden></section>
+
+<h2>計算のしかた</h2>
+<ol>
+  <li><strong>算定期間</strong>：発生日より前の、直近の賃金締切日からさかのぼって3か月。発生日が締切日当日なら、その前の締切日から。締切日がなければ、発生日の前日からさかのぼって3か月。入社から3か月たっていなければ、入社日以降。</li>
+  <li><strong>原則の額</strong>：賃金の総額 ÷ 期間の総日数（暦の日数）。銭未満は切り捨て。</li>
+  <li><strong>最低保障額</strong>（日給・時給・出来高がある場合）：月で決まる賃金 ÷ 総日数 ＋ 日給などの賃金 ÷ 労働した日数 × 60%。それぞれ銭未満は切り捨て。</li>
+  <li>原則の額と最低保障額の、高いほうが平均賃金。</li>
+  <li><strong>休業手当</strong>＝平均賃金 × 支給率 × 休業日数。<strong>解雇予告手当</strong>＝平均賃金 ×（30 − 予告した日数）。どちらも円未満は四捨五入。</li>
+  <li><strong>減給の上限</strong>（1回分）＝平均賃金 ÷ 2。超えてはならない額なので、円未満は切り捨てて表示します。</li>
+</ol>
+
+<h2>根拠と検算</h2>
+<ul>
+  <li>計算の手順と端数の扱いは、神奈川労働局「<a href="https://jsite.mhlw.go.jp/kanagawa-roudoukyoku/hourei_seido_tetsuzuki/saiteichingin_chinginseido/heikinchi.html" rel="noopener">平均賃金について</a>」によります（2026年12月7日に確認）。</li>
+  <li>関係する条文：労働基準法 12条（平均賃金）、20条（解雇の予告）、26条（休業手当）、91条（制裁規定の制限）。</li>
+  <li>同ページの計算例4件と、平均賃金は1銭、手当は1円まで一致することを自動テストで確かめています。金額は整数で計算し、小数の誤差が入らないようにしています。</li>
+  <li>減給の上限の端数は、労働局のページに丸め方の記載がありません。上限を超えないよう切り捨てにしているのは、当サイトの判断です。</li>
+  <li>確かめられていないこと：入社3か月未満で、最初の賃金締切日がまだ来ていない場合の扱い。この場合は計算できない旨を表示します。</li>
+</ul>
+<p class="hint">計算の中身と検算は公開しています：<a href="calc.mjs">calc.mjs</a>／<a href="period.mjs">period.mjs</a>／<a href="calc.test.mjs">calc.test.mjs</a>／<a href="period.test.mjs">period.test.mjs</a></p>
+</div></main>
+
+<footer class="site"><div class="wrap">
+  <p>jitsumu-tools｜<a href="../../about.html">このサイトについて</a></p>
+  <p>このサイトの道具と文章は、AI（Claude）が作成し、公的な資料と突き合わせて検算しています。計算結果の利用はご自身の責任でお願いします。</p>
+</div></footer>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
