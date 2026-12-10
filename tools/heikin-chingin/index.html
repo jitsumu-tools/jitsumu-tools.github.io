@@ -19,6 +19,9 @@
 <div class="note">
 この道具は計算の補助です。解雇が有効かどうか、休業が会社の都合にあたるかどうかは判断しません。実際の支払いの前に、労働基準監督署か社会保険労務士にご確認ください。労災保険の給付基礎日額は、端数の扱いが異なるため対象外です。
 </div>
+<div class="note">
+<strong>この道具で計算できない場合</strong>：日々雇い入れられる方（日雇い。別の決まりがあります）／入社したその日に事由が起きた場合／算定期間のすべてが下の「除く日数」にあたる場合／月給で、欠勤した分が日割りで引かれている方の最低保障額。解雇の予告が要らない場合（労働基準法20条ただし書・21条）にあたるかどうかも判断しません。
+</div>
 
 <section class="card" aria-labelledby="h-ex">
   <h3 id="h-ex" style="margin-top:0">公的な計算例で確かめる</h3>
@@ -56,10 +59,11 @@
   <input type="date" id="hireDate">
 
   <div id="purpose-leave">
-    <label for="leaveDays">休業した日数</label>
+    <label for="leaveDays">休業した日数 <small>もともと働く予定だった日（所定労働日）だけを数えます。休日は入れません</small></label>
     <input type="text" inputmode="numeric" class="num" id="leaveDays" value="1">
     <label for="rate">支給率（%） <small>法律上の最低は60%</small></label>
     <input type="text" inputmode="numeric" class="num" id="rate" value="60">
+    <p class="hint">1日の一部だけ休業した日は、その日に払った賃金が「平均賃金 × 60%」に足りないとき、差額を払う決まりです。この道具は丸1日の休業だけを計算します。</p>
   </div>
   <div id="purpose-dismissal" hidden>
     <label for="noticeDays">解雇を予告した日数 <small>通告の翌日から解雇日まで。即日なら0</small></label>
@@ -72,21 +76,23 @@
   <table>
     <thead><tr>
       <th>期間</th><th class="r">日数</th>
-      <th>月・週で決まる賃金（円）<br><span class="hint">月給、通勤手当など</span></th>
-      <th>日・時間・出来高で決まる賃金（円）<br><span class="hint">日給、時給、歩合など</span></th>
-      <th>労働した日数<br><span class="hint">日給などがある場合</span></th>
+      <th>月・週で決まる賃金（円）<br><span class="hint">月給、月額の手当・定期代など</span></th>
+      <th>日・時間・出来高で決まる賃金（円）<br><span class="hint">日給、時給、歩合、1日いくらの通勤手当、残業代など</span></th>
+      <th>労働した日数<br><span class="hint">右隣の賃金がある場合は必ず</span></th>
+      <th>除く日数<br><span class="hint">下の説明を参照</span></th>
     </tr></thead>
-    <tbody id="periods"><tr><td colspan="5" class="hint">発生日を入力すると、期間が表示されます。</td></tr></tbody>
+    <tbody id="periods"><tr><td colspan="6" class="hint">発生日を入力すると、期間が表示されます。</td></tr></tbody>
   </table>
   </div>
-  <p class="hint">業務上のけがや病気による休業、産前産後の休業、会社の都合による休業、育児・介護休業、試用期間が含まれる場合は、その日数と賃金を除いて計算する決まりです。この道具は自動では除きません。</p>
+  <p class="hint"><strong>時給・日給の方は、必ず「日・時間・出来高」の列に入れてください。</strong>「月・週」の列に入れると、最低保障額が計算されず、低い額が出ます。</p>
+  <p class="hint"><strong>除く日数</strong>：算定期間の中に、業務上のけがや病気による休業、産前産後の休業、会社の都合による休業、育児・介護休業、試用期間がある場合は、その日数と、その間の賃金を除いて計算する決まりです（労働基準法12条3項）。その日数を「除く日数」に入れ、賃金の欄には、その間の賃金（休業手当など）を引いた額を入れてください。会社の都合による休業は、休業の最初の日から最後の日までの間の休日も、除く日数に数えます。ただし、試用期間の途中で事由が起きた場合は、試用期間を除かずに計算します（施行規則3条）。</p>
 </form>
 
 <section id="result" class="card result" aria-live="polite" hidden></section>
 
 <h2>計算のしかた</h2>
 <ol>
-  <li><strong>算定期間</strong>：発生日より前の、直近の賃金締切日からさかのぼって3か月。発生日が締切日当日なら、その前の締切日から。締切日がなければ、発生日の前日からさかのぼって3か月。入社から3か月たっていなければ、入社日以降。</li>
+  <li><strong>算定期間</strong>：発生日より前の、直近の賃金締切日からさかのぼって3か月。発生日が締切日当日なら、その前の締切日から。締切日がなければ、発生日の前日からさかのぼって3か月。入社から3か月たっていなければ、入社日以降（締切日があれば直前の締切日まで。それでは丸ごと1つの賃金計算期間が残らないときは、発生日の前日まで）。除く日数は総日数から引きます。</li>
   <li><strong>原則の額</strong>：賃金の総額 ÷ 期間の総日数（暦の日数）。銭未満は切り捨て。</li>
   <li><strong>最低保障額</strong>（日給・時給・出来高がある場合）：月で決まる賃金 ÷ 総日数 ＋ 日給などの賃金 ÷ 労働した日数 × 60%。それぞれ銭未満は切り捨て。</li>
   <li>原則の額と最低保障額の、高いほうが平均賃金。</li>
@@ -97,10 +103,12 @@
 <h2>根拠と検算</h2>
 <ul>
   <li>計算の手順と端数の扱いは、神奈川労働局「<a href="https://jsite.mhlw.go.jp/kanagawa-roudoukyoku/hourei_seido_tetsuzuki/saiteichingin_chinginseido/heikinchi.html" rel="noopener">平均賃金について</a>」によります（2026年12月7日に確認）。</li>
-  <li>関係する条文：労働基準法 12条（平均賃金）、20条（解雇の予告）、26条（休業手当）、91条（制裁規定の制限）。</li>
-  <li>同ページの計算例4件と、平均賃金は1銭、手当は1円まで一致することを自動テストで確かめています。金額は整数で計算し、小数の誤差が入らないようにしています。</li>
+  <li>入社3か月未満の数え方と、除く日数の扱いは、石川労働局の<a href="https://jsite.mhlw.go.jp/ishikawa-roudoukyoku/content/contents/002805807.pdf" rel="noopener">平均賃金の説明資料</a>と、大阪府「<a href="https://www.pref.osaka.lg.jp/documents/6136/022.pdf" rel="noopener">22 平均賃金</a>」によります（2026年12月11日に確認）。</li>
+  <li>関係する条文：労働基準法 12条（平均賃金）、20条（解雇の予告）、26条（休業手当）、91条（制裁規定の制限）、同法施行規則 3条・4条。</li>
+  <li>神奈川労働局の計算例4件と、平均賃金は1銭、手当は1円まで一致することを自動テストで確かめています。金額は整数で計算し、小数の誤差が入らないようにしています。</li>
   <li>減給の上限の端数は、労働局のページに丸め方の記載がありません。上限を超えないよう切り捨てにしているのは、当サイトの判断です。</li>
-  <li>確かめられていないこと：入社3か月未満で、最初の賃金締切日がまだ来ていない場合の扱い。この場合は計算できない旨を表示します。</li>
+  <li>締切日がなく、3か月前の月に同じ日が無い場合（例：5月29日の3か月前）は、翌月1日から数えます。3か月を超えない数え方を選んだ当サイトの判断で、公的な計算例は見つかっていません。</li>
+  <li>2026年12月11日、作成とは別の担当による監査で誤りが3件見つかり、直しました（入社直後の算定期間、入社日を後から入れたときの入力のずれ、締切日なしで月末にかかる場合の日数）。</li>
 </ul>
 <p class="hint">計算の中身と検算は公開しています：<a href="calc.mjs">calc.mjs</a>／<a href="period.mjs">period.mjs</a>／<a href="calc.test.mjs">calc.test.mjs</a>／<a href="period.test.mjs">period.test.mjs</a></p>
 </div></main>

@@ -42,7 +42,7 @@ function shiftMonth(y, m0, n) {
  * @param {string} p.eventDate     算定事由の発生日（YYYY-MM-DD）
  * @param {number|"end"|null} p.closing  賃金締切日（1〜31、"end"＝月末、null＝締切日なし）
  * @param {string} [p.hireDate]    入社日（3か月に満たないときの判定用）
- * @returns {{periods: {start: string, end: string, days: number}[], totalDays: number, shortened: boolean}}
+ * @returns {{periods: {start: string, end: string, days: number}[], totalDays: number, shortened: boolean, fromEvent: boolean}}
  */
 export function calcPeriods({ eventDate, closing, hireDate }) {
   const event = parseDate(eventDate);
@@ -63,8 +63,12 @@ export function calcPeriods({ eventDate, closing, hireDate }) {
   if (closing === null) {
     // 締切日なし：発生日の前日から、さかのぼって3か月。
     const [sy, sm] = shiftMonth(ey, em, 3);
-    const sd = Math.min(ev.getUTCDate(), lastDayOfMonth(sy, sm));
-    raw = [{ start: Date.UTC(sy, sm, sd), end: event - DAY }];
+    // 3か月前の月に同じ日が無いとき（例：5/29 → 2/29）は、翌月1日から。
+    // 月末に寄せると3か月を1日超えるため（民法143条の数え方。公的な計算例は見つかっていない）。
+    const start = ev.getUTCDate() > lastDayOfMonth(sy, sm)
+      ? Date.UTC(sy, sm + 1, 1)
+      : Date.UTC(sy, sm, ev.getUTCDate());
+    raw = [{ start, end: event - DAY }];
   } else {
     // 締切日あり：発生日より前の直近の締切日から、さかのぼって3期間。
     // 発生日が締切日当日のときは、その前の締切日から。
@@ -81,18 +85,25 @@ export function calcPeriods({ eventDate, closing, hireDate }) {
   }
 
   // 入社から3か月に満たないときは、入社日以降だけを使う。
+  // 締切日があるときは直前の締切日から数える。ただし、そうすると丸ごと1つの賃金計算期間が
+  // 残らないときは、入社日から発生日の前日までで数える（石川労働局 例3・例4、大阪府「22 平均賃金」4(1)）。
   let shortened = false;
-  const periods = [];
+  let fromEvent = false;
+  let hasFull = false;
+  let periods = [];
+  const mk = (start, end) => ({ start: formatDate(start), end: formatDate(end), days: (end - start) / DAY + 1 });
   for (const p of raw) {
     let { start, end } = p;
     if (hire !== null) {
       if (hire > end) { shortened = true; continue; }
-      if (hire > start) { start = hire; shortened = true; }
-    }
-    periods.push({ start: formatDate(start), end: formatDate(end), days: (end - start) / DAY + 1 });
+      if (hire > start) { start = hire; shortened = true; } else hasFull = true;
+    } else hasFull = true;
+    periods.push(mk(start, end));
   }
-  if (periods.length === 0) {
-    throw new RangeError("入社後、最初の賃金締切日がまだ来ていません。この道具では計算できません");
+  if (hire !== null && closing !== null && !hasFull) {
+    periods = [mk(hire, event - DAY)];
+    shortened = true;
+    fromEvent = true;
   }
-  return { periods, totalDays: periods.reduce((s, p) => s + p.days, 0), shortened };
+  return { periods, totalDays: periods.reduce((s, p) => s + p.days, 0), shortened, fromEvent };
 }

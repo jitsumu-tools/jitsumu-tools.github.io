@@ -76,5 +76,35 @@ test("入力の誤りは止める", () => {
   assert.throws(() => calcPeriods({ eventDate: "2026-02-30", closing: 20 }));
   assert.throws(() => calcPeriods({ eventDate: "2026-06-29", closing: 0 }));
   assert.throws(() => calcPeriods({ eventDate: "2026-06-29", closing: 20, hireDate: "2026-06-29" }));
-  assert.throws(() => calcPeriods({ eventDate: "2026-06-29", closing: 20, hireDate: "2026-06-25" }));
+});
+
+// ここから下は、2026-12-11 の監査で見つかった誤りの再発防止。
+test("石川労働局 例3：4/1入社、5/31通告、締切15日 → 直前の締切日から。4/1〜5/15＝45日", () => {
+  const r = calcPeriods({ eventDate: "2026-05-31", closing: 15, hireDate: "2026-04-01" });
+  assert.deepEqual(r.periods.map((p) => [p.start, p.end, p.days]),
+    [["2026-04-01", "2026-04-15", 15], ["2026-04-16", "2026-05-15", 30]]);
+  assert.equal(r.fromEvent, false);
+});
+
+test("石川労働局 例4：4/1入社、4/30解雇、締切15日 → 一賃金計算期間に満たないので 4/1〜4/29＝29日", () => {
+  const r = calcPeriods({ eventDate: "2026-04-30", closing: 15, hireDate: "2026-04-01" });
+  assert.deepEqual(r.periods.map((p) => [p.start, p.end, p.days]), [["2026-04-01", "2026-04-29", 29]]);
+  assert.equal(r.fromEvent, true);
+});
+
+test("入社後、最初の締切日がまだ来ていない → 入社日から発生日の前日まで", () => {
+  const r = calcPeriods({ eventDate: "2026-06-29", closing: 20, hireDate: "2026-06-25" });
+  assert.deepEqual(r.periods.map((p) => [p.start, p.end, p.days]), [["2026-06-25", "2026-06-28", 4]]);
+  assert.equal(r.fromEvent, true);
+});
+
+test("締切日なし：3か月前に同じ日が無いときは、翌月1日から（3か月を超えない）", () => {
+  for (const [ev, start, days] of [
+    ["2026-05-29", "2026-03-01", 89], ["2026-05-30", "2026-03-01", 90], ["2026-05-31", "2026-03-01", 91],
+    ["2026-07-31", "2026-05-01", 91], ["2026-12-31", "2026-10-01", 91], ["2028-05-30", "2028-03-01", 90],
+    ["2028-05-29", "2028-02-29", 90], ["2026-05-28", "2026-02-28", 89], ["2026-03-31", "2025-12-31", 90],
+  ]) {
+    const r = calcPeriods({ eventDate: ev, closing: null });
+    assert.deepEqual([r.periods[0].start, r.totalDays], [start, days], ev);
+  }
 });

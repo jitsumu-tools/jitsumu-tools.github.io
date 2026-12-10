@@ -33,12 +33,15 @@ const EVENT_HINT = {
 
 let currentPeriods = [];
 let periodSig = "";
-const saved = []; // 期間の行が作り直されても、入力を残す
+// 期間の行が作り直されても入力を残す。鍵は「開始日_終了日」。
+// 行の位置で覚えると、入社日や発生日を変えたときに、別の期間の額が入ってしまう。
+const saved = new Map();
+let pendingRows = null; // 計算例を読み込むときだけ、行の順に入れる
+const keyOf = (p) => `${p.start}_${p.end}`;
 
 function readRows() {
   document.querySelectorAll("#periods tr[data-i]").forEach((tr) => {
-    const i = Number(tr.dataset.i);
-    saved[i] = [...tr.querySelectorAll("input")].map((el) => el.value);
+    saved.set(tr.dataset.key, [...tr.querySelectorAll("input")].map((el) => el.value));
   });
 }
 
@@ -59,16 +62,18 @@ function renderPeriods() {
   r.periods.forEach((p, i) => {
     const tr = document.createElement("tr");
     tr.dataset.i = String(i);
-    const v = saved[i] ?? ["", "", ""];
+    tr.dataset.key = keyOf(p);
+    const v = [...((pendingRows && pendingRows[i]) ?? saved.get(keyOf(p)) ?? []), "", "", "", ""].slice(0, 4);
     const cell = (label, val) =>
       `<td><input type="text" inputmode="numeric" class="num" aria-label="${p.start}から${p.end}の${label}" value="${val.replace(/"/g, "")}"></td>`;
     tr.innerHTML =
       `<td>${p.start.replaceAll("-", "/")} 〜 ${p.end.replaceAll("-", "/")}</td><td class="r">${p.days}日</td>` +
-      cell("月・週で決まる賃金", v[0]) + cell("日・時間・出来高で決まる賃金", v[1]) + cell("労働した日数", v[2]);
+      cell("月・週で決まる賃金", v[0]) + cell("日・時間・出来高で決まる賃金", v[1]) + cell("労働した日数", v[2]) + cell("除く日数", v[3]);
     body.appendChild(tr);
   });
+  pendingRows = null;
   const tr = document.createElement("tr");
-  tr.innerHTML = `<th>合計</th><th class="r">${r.totalDays}日</th><th colspan="3">${r.shortened ? "入社から3か月に満たないため、入社日以降で計算します。" : ""}</th>`;
+  tr.innerHTML = `<th>合計</th><th class="r">${r.totalDays}日</th><th colspan="4">${r.fromEvent ? "入社後、丸ごと1つの賃金計算期間がまだ無いため、入社日から発生日の前日までで計算します。" : r.shortened ? "入社から3か月に満たないため、入社日以降で計算します。" : ""}</th>`;
   body.appendChild(tr);
 }
 
@@ -81,21 +86,32 @@ function compute() {
     if (!$("eventDate").value) { out.hidden = true; return; }
     renderPeriods();
 
-    let monthly = 0n, daily = 0n, worked = 0n;
+    let monthly = 0n, daily = 0n, worked = 0n, excluded = 0n;
     document.querySelectorAll("#periods tr[data-i]").forEach((tr) => {
-      const [m, d, w] = tr.querySelectorAll("input");
+      const [m, d, w, x] = tr.querySelectorAll("input");
       monthly += toInt(m.value, "月・週で決まる賃金");
       daily += toInt(d.value, "日・時間・出来高で決まる賃金");
       worked += toInt(w.value, "労働した日数");
+      const ex = toInt(x.value, "除く日数");
+      if (ex > BigInt(currentPeriods[Number(tr.dataset.i)].days)) {
+        throw new RangeError("除く日数が、その期間の日数を超えています");
+      }
+      excluded += ex;
     });
     if (monthly + daily === 0n) { out.hidden = true; return; }
 
-    const totalDays = BigInt(currentPeriods.reduce((s, p) => s + p.days, 0));
+    const totalDays = BigInt(currentPeriods.reduce((s, p) => s + p.days, 0)) - excluded;
+    if (totalDays <= 0n) {
+      throw new RangeError("算定期間のすべてが除く日数になっています。この場合は別の決まり（労働基準法施行規則4条）によるため、この道具では計算できません");
+    }
+    if (daily > 0n && worked === 0n) {
+      throw new RangeError("日給・時給・出来高の賃金があるときは、労働した日数も入力してください（最低保障額の計算に使います）");
+    }
     const r = averageWage({ monthlyWagesYen: monthly, dailyWagesYen: daily, calendarDays: totalDays, workedDays: worked });
 
     const rows = [
       ["賃金の総額", yen(monthly + daily)],
-      ["期間の総日数", `${totalDays}日`],
+      ["期間の総日数", excluded > 0n ? `${totalDays}日（除く日数 ${excluded}日を引いた後）` : `${totalDays}日`],
       ["原則の額", `${yen(monthly + daily)} ÷ ${totalDays}日 ＝ ${formatSen(r.principleSen)}`],
     ];
     if (r.minimumSen !== null) {
@@ -163,8 +179,9 @@ function loadExample(n) {
   for (const k of ["purpose", "eventDate", "closing", "hireDate", "leaveDays", "rate", "noticeDays"]) {
     if (ex[k] !== undefined) $(k).value = ex[k];
   }
-  saved.length = 0;
-  ex.rows.forEach((r, i) => { saved[i] = r; });
+  saved.clear();
+  pendingRows = ex.rows;
+  periodSig = "";
   $("periods").textContent = "";
   $("example-note").textContent = `${ex.note}（年は、日数が計算例と同じになる年を当てています）`;
   compute();
